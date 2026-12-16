@@ -72,6 +72,10 @@ def hamilton_gap(log_gdp: pd.Series, h: int = HAMILTON_H, p: int = HAMILTON_P) -
 
 def _log_gdp() -> pd.Series:
     gdp = sources.dgbas(*GDP_QUERY).iloc[:, 0]
+    # The HP and Hamilton filters index GDP by position, so a hole would shift them without an error.
+    full = pd.period_range(gdp.index[0], gdp.index[-1], freq="Q")
+    if (holes := full.difference(gdp.dropna().index)).size:
+        raise ValueError(f"real GDP has no value for {', '.join(map(str, holes))}")
     return 100 * np.log(gdp)
 
 

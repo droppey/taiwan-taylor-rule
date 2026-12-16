@@ -122,3 +122,16 @@ def test_write_and_load_round_trip(tmp_path):
     quarterly.write(df, path)
     assert path.read_bytes() == b"quarter,rate\n2002Q1,1.0\n2002Q2,1.25\n"
     pd.testing.assert_frame_equal(quarterly.load(path), df, check_names=False)
+
+
+@pytest.mark.parametrize("hole", ["drop", "nan"])
+def test_gap_in_gdp_raises_with_the_quarter(monkeypatch, hole):
+    # The HP and Hamilton filters index GDP by position, so a hole before 1997 would shift them silently.
+    gdp = pd.DataFrame({"gdp": np.linspace(100, 120, 20)}, index=pd.period_range("1982Q1", periods=20, freq="Q"))
+    if hole == "drop":
+        gdp = gdp.drop(Q("1983Q2"))
+    else:
+        gdp.loc[Q("1983Q2"), "gdp"] = np.nan
+    monkeypatch.setattr(quarterly.sources, "dgbas", lambda *a: gdp)
+    with pytest.raises(ValueError, match="1983Q2"):
+        quarterly._log_gdp()
