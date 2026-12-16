@@ -34,6 +34,18 @@ def freeze(df: pd.DataFrame) -> dict:
             "long_run": {k: float(v) for k, v in model.long_run(res, spec).items()}}
 
 
+def same_spec(a, b, rel: float = 1e-6, tol: float = 1e-9) -> bool:
+    """Equal up to floating-point noise: another BLAS build changes the last digits, a data change far more."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(same_spec(a[k], b[k], rel, tol) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(same_spec(x, y, rel, tol) for x, y in zip(a, b))
+    if isinstance(a, float) or isinstance(b, float):
+        nums = (int, float)
+        return isinstance(a, nums) and isinstance(b, nums) and math.isclose(a, b, rel_tol=rel, abs_tol=tol)
+    return a == b
+
+
 def _quarters(index) -> list[str]:
     return [str(q) for q in index]
 

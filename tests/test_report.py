@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 from study import report
+from study.config import RESULTS
 from tests.synthetic import rule_data
 
 
@@ -117,3 +118,18 @@ def test_results_refuse_without_spec(tmp_path):
     import run
     with pytest.raises(SystemExit, match="freeze"):
         run.results(spec_path=tmp_path / "missing.json")
+
+
+def test_spec_check_ignores_float_noise_but_not_real_changes():
+    # Other BLAS builds change the last digits (bg_p moved by 2.6e-11 under another OpenBLAS kernel).
+    frozen = json.loads((RESULTS / "spec.json").read_text(encoding="utf-8"))
+    noisy = json.loads(json.dumps(frozen))
+    noisy["bg_p"] += 3e-11
+    noisy["params"]["gap_hp_lag1"] *= 1 + 1e-12
+    noisy["long_run"]["gap_hp_se"] *= 1 - 1e-12
+    assert report.same_spec(noisy, frozen)
+    for section, key, value in ((None, "ar_lags", 2), (None, "n", 63),
+                                ("params", "rate_lag1", frozen["params"]["rate_lag1"] + 1e-4)):
+        changed = json.loads(json.dumps(frozen))
+        (changed[section] if section else changed)[key] = value
+        assert not report.same_spec(changed, frozen), key

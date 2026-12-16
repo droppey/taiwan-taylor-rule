@@ -38,7 +38,7 @@ def results(spec_path: Path = SPEC) -> dict:
         raise SystemExit(f"{spec_path.name} is missing: run `uv run python run.py freeze` first")
     frozen = json.loads(spec_path.read_text(encoding="utf-8"))
     df = quarterly.load(QUARTERLY)
-    if report.freeze(df) != frozen:
+    if not report.same_spec(report.freeze(df), frozen):
         raise SystemExit("the data no longer give the frozen specification: rebuild data/quarterly.csv "
                          "from data/raw, or re-freeze and say so in the paper")
     res = report.build(df, frozen)
