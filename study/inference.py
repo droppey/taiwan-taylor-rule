@@ -155,21 +155,31 @@ def mde(boot: Boot) -> float | None:
 
 
 def split_wald(df: pd.DataFrame, spec: Spec, split: str = SPLIT_B, end: str = EVAL[1]) -> dict:
-    """Supplement B: do the constant and both responses change from `split` on (rho shared)?"""
+    """Supplement B: do the constant and both responses change from `split` on (rho shared)?
+
+    The Wald test with ordinary standard errors is the one specified in advance; the robust p-values,
+    HC1 standard errors and residual spreads were added after a review of the draft.
+    """
     y, X = model.design(df, spec, spec.est_start, end)
     post = (X.index >= pd.Period(split, "Q")).astype(float)
     moved = ["const", f"{spec.inflation}_lag1", f"{spec.gap}_lag1"]
     for c in moved:
         X[f"post_{c}"] = X[c] * post
-    res = sm.OLS(y, X).fit()
+    ols = sm.OLS(y, X)
+    res = ols.fit()
     R = np.zeros((len(moved), X.shape[1]))
     for row, c in enumerate(moved):
         R[row, X.columns.get_loc(f"post_{c}")] = 1.0
     t = res.f_test(R)
+    robust = {"HC1": ols.fit(cov_type="HC1"), "HC3": ols.fit(cov_type="HC3"),
+              "HAC4": ols.fit(cov_type="HAC", cov_kwds={"maxlags": 4})}
     return {"F": float(np.squeeze(t.fvalue)), "df1": int(t.df_num), "df2": int(t.df_denom),
             "p": float(np.squeeze(t.pvalue)),
+            "p_robust": {k: float(np.squeeze(r.f_test(R).pvalue)) for k, r in robust.items()},
+            "resid_sd": {"before": float(res.resid[post == 0].std()), "after": float(res.resid[post == 1].std())},
             "coef": {f"post_{c}": {"b": float(res.params[f"post_{c}"]), "se": float(res.bse[f"post_{c}"]),
-                                   "p": float(res.pvalues[f"post_{c}"])} for c in moved}}
+                                   "p": float(res.pvalues[f"post_{c}"]),
+                                   "se_hc1": float(robust["HC1"].bse[f"post_{c}"])} for c in moved}}
 
 
 def _decisions(y: pd.Series, X: pd.DataFrame, spec: Spec) -> np.ndarray:

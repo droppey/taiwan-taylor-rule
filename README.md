@@ -4,7 +4,7 @@ Has Taiwan's central bank (the Central Bank of the Republic of China (Taiwan), o
 
 ## Result
 
-The rule the bank followed in 2002–2017, projected forward with the inflation and output data that came after, gives a path the test cannot tell apart from the actual discount rate over 2018Q1–2026Q3 (p = 0.583). That is weak evidence either way: a permanent shift of two percentage points would be detected only 46% of the time. The quarter-by-quarter errors and a split-sample regression suggest that after 2020 the rate followed inflation more and the output gap hardly at all, but only seven rate changes inform that period.
+The rule the bank followed in 2002–2017, projected forward with the inflation and output data that came after, gives a path the test cannot tell apart from the actual discount rate over 2018Q1–2026Q3 (p = 0.583). That is weak evidence either way: a permanent shift of two percentage points would be detected only 46% of the time. The quarter-by-quarter errors and a split-sample regression suggest that after 2020 the rate followed inflation more and the output gap hardly at all. That evidence is moderate once the standard errors allow for heteroskedasticity, and only seven rate changes inform the period.
 
 ## Method
 
@@ -16,7 +16,7 @@ estimated by OLS on 2002Q1–2017Q4 (64 quarters). The policy rate is the discou
 
 The projection starts from the actual rate in 2017Q4 and feeds each projected rate into the next quarter. A bias-corrected residual bootstrap (Kilian 1998, 5,000 draws) gives the band and the main test, which compares the root mean squared distance between the actual rate and the median path with the same distance for each simulated path. The paper also reports the test's power and size, a Chow predictive failure test, the 2022–2024 hike episode, a regression that lets the rule change in 2020, a rule that adds the US policy rate and the exchange rate, four robustness variants and an ordered probit.
 
-The design and the specification were fixed before any number after 2017 was computed. `DESIGN.md` (in Chinese) was committed first, and `results/spec.json` was committed in "Freeze the specification before any post-2017 computation", ahead of the results; the commit history shows the order. Three descriptive additions made after the first full run are listed as such in the paper.
+The design and the specification were fixed before any number after 2017 was computed. `DESIGN.md` (in Chinese) was committed first, and `results/spec.json` was committed in "Freeze the specification before any post-2017 computation", ahead of the results; the commit history shows the order. What was added after the first full run, or after a review of the draft, is listed as such in the paper.
 
 No number in the paper is typed by hand. `paper/main.typ` reads `results/results.json`, and asserts in it stop the build if a sentence no longer matches the numbers.
 
@@ -60,7 +60,7 @@ uv sync
 uv run python run.py
 ```
 
-`run.py` builds `data/quarterly.csv` from the saved downloads, writes every estimate and test to `results/results.json`, draws the three figures and compiles the PDF. It took 21 seconds on a laptop. Each step also runs alone: `uv run python run.py data`, `results` or `paper`. The bootstrap has a fixed seed, the SVG files carry no date, and the PDF has a fixed timestamp and uses only Typst's bundled fonts, so a rerun on the same machine reproduces the committed files byte for byte. The step `freeze` is not part of the default run: it was run once, before the comparison, and `results/spec.json` is its record.
+`run.py` builds `data/quarterly.csv` from the saved downloads, writes every estimate and test to `results/results.json`, draws the three figures and compiles the PDF. It took 21 seconds on a laptop. Each step also runs alone: `uv run python run.py data`, `results` or `paper`. The bootstrap has a fixed seed, the SVG files carry no date, and the PDF has a fixed timestamp and uses only Typst's bundled fonts, so a rerun on the same machine reproduces the committed files byte for byte. On another machine a different linear-algebra library can change the last digits of `data/quarterly.csv` and `results/results.json`; the check that the data still give the frozen specification allows for differences that small. The step `freeze` is not part of the default run: it was run once, before the comparison, and `results/spec.json` is its record.
 
 ```
 uv run pytest            # offline tests: data checks, model, bootstrap, figures, paper

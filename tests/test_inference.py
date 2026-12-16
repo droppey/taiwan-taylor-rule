@@ -195,3 +195,12 @@ def test_size_check_near_nominal(base):
     out = inference.size(df, Spec(), boot, sets=100, draws=300)
     assert out["datasets"] == 100 and out["dgp_rho"] == pytest.approx(boot.truth[1])
     assert 0.0 < out["rate"] <= 0.12
+
+
+def test_split_wald_reports_robust_p_values():
+    out = inference.split_wald(data(seed=15, shift=0.3, shift_from="2020Q1"), Spec())
+    assert set(out["p_robust"]) == {"HC1", "HC3", "HAC4"}
+    assert all(0 < p < 1 for p in out["p_robust"].values())
+    assert out["p_robust"]["HC1"] != out["p"]
+    assert all(c["se_hc1"] > 0 for c in out["coef"].values())
+    assert set(out["resid_sd"]) == {"before", "after"} and min(out["resid_sd"].values()) > 0

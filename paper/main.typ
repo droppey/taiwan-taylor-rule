@@ -84,6 +84,19 @@
 #let hiked-unlikely = pi-q.filter(i => pr.p_hike.at(i) < 1 / 2 and pr.actual.at(i) == 1)
 #let p-hike-max = argmax(pi-q, pr.p_hike)
 
+// supplement B with heteroskedasticity-robust standard errors (added after a review of the draft)
+#let p-rob = B.p_robust
+#let p-rob-lo = calc.min(..p-rob.values())
+#let p-rob-hi = calc.max(..p-rob.values())
+
+// the hike episode in every variant: inside or outside its 95 percent range
+#let ep(k) = r.variants.at(k).episode
+#let ep-in = r.variants.keys().filter(k => ep(k).lo <= ep(k).mean and ep(k).mean <= ep(k).hi)
+#let ep-out = r.variants.keys().filter(k => k not in ep-in)
+#let var-name = (main: "the baseline", core: "core inflation", hamilton: "the Hamilton gap",
+  overnight: "the overnight rate", fed_fx: "supplement C", since_1998: "estimation from 1998")
+#let names(ks) = ks.map(k => var-name.at(k)).join(", ", last: " and ")
+
 // announcement dates: decisions taking effect in a later quarter, and unscheduled meetings
 #let straddle = ann.filter(a => qtr(a.announce_date) != qtr(a.effective_date))
 #let unscheduled = ann.filter(a => a.session != "定期")
@@ -102,6 +115,10 @@
 #assert(outside.len() == 0)
 #assert(m.episode.mean > m.episode.hi)
 #assert(B.p < 0.001)
+#assert(p-rob.values().all(p => p > B.p) and p-rob-lo < 0.05 and p-rob-hi > 0.05)
+#assert(B.resid_sd.after < B.resid_sd.before)
+#assert("main" in ep-out and ep-out.all(k => ep(k).mean > ep(k).hi) and ep-in.len() > 0 and ep-out.len() > 1)
+#assert(pi-q.filter(i => pr.actual.at(i) == -1).map(i => pr.quarter.at(i)) == cuts.map(q))
 #assert(order.slice(0, 3).map(i => EQ.at(i)).sorted() == ("2020Q1", "2026Q1", "2026Q2"))
 #assert(errs("2020Q4", "2021Q2").all(x => x < 0))
 #assert(errs("2022Q1", "2024Q4").all(x => x > 0))
@@ -149,7 +166,7 @@
 #pad(x: 2.2em)[
   #set text(size: 9.8pt)
   #set par(first-line-indent: 0em)
-  *Abstract.* I estimate a partial-adjustment Taylor rule for the discount rate of Taiwan's central bank over 2002–2017, most of Perng Fai-nan's twenty years as governor, and ask whether the bank's decisions since Yang Chin-long succeeded him in 2018 depart from it. Projected forward with the inflation and output data that followed, the old rule gives a path that the pre-specified test cannot tell apart from the actual rate (_p_ #pe(m.p)), so no departure is detected. The test is weak. A permanent shift of #nw(int(r.power.d.last())) percentage points would be detected only #pct(r.power.rate.last()) of the time, so the minimum detectable effect is above #nw(int(r.power.d.last())) points. Quarter by quarter, the bank held its rate in late 2020, early 2021 and again from mid-2025, when the old rule called for increases, and raised it faster than the rule predicted in 2022–2023. A split-sample regression suggests that after 2020 the rate stopped responding to the output gap and responded more to inflation, but only #nw(moves-b.len()) rate changes inform that period.
+  *Abstract.* I estimate a partial-adjustment Taylor rule for the discount rate of Taiwan's central bank over 2002–2017, most of Perng Fai-nan's twenty years as governor, and ask whether the bank's decisions since Yang Chin-long succeeded him in 2018 depart from it. Projected forward with the inflation and output data that followed, the old rule gives a path that the pre-specified test cannot tell apart from the actual rate (_p_ #pe(m.p)), so no departure is detected. The test is weak. A permanent shift of #nw(int(r.power.d.last())) percentage points would be detected only #pct(r.power.rate.last()) of the time, so the minimum detectable effect is above #nw(int(r.power.d.last())) points. Quarter by quarter, the bank held its rate in late 2020, early 2021 and again from mid-2025, when the old rule called for increases, and raised it faster than the rule predicted in 2022–2023. A split-sample regression suggests that after 2020 the rate stopped responding to the output gap and responded more to inflation. That evidence is moderate once the standard errors allow for heteroskedasticity, and just #nw(moves-b.len()) rate changes inform the period.
 
   #v(0.4em)
   *JEL:* E43, E52, E58. #h(1em) *Keywords:* Taylor rule, Taiwan, central bank, policy rule, out-of-sample test.
@@ -168,7 +185,7 @@ The main test does not detect a departure (_p_ #pe(m.p)\; @fig-path). That is no
   caption: [The discount rate and the projection of the 2002–2017 rule. The projection starts from the actual rate in 2017Q4 and uses actual inflation and output gaps; the band covers 90 percent of #grp(r.meta.n_boot) bias-corrected bootstrap paths. The dashed line marks #r.meta.eval.at(0), the first quarter under the new governor.],
 ) <fig-path>
 
-The quarter-by-quarter errors say more. The bank held its rate through late 2020 and early 2021, and again from mid-2025, when a large output gap made the old rule call for increases; it raised its rate faster than the rule predicted in 2022–2023, when inflation was high and the gap negative. A regression that lets the coefficients change in 2020Q1 finds that the response to the gap almost disappears after that date and the response to inflation grows (_F_ test _p_ #pe(B.p)). Only #nw(moves-b.len()) rate changes inform the later period, and the bank tightened credit through reserve requirements and lending rules at the same time, so I read this as a description of the period, not as the effect of a new governor.
+The quarter-by-quarter errors say more. The bank held its rate through late 2020 and early 2021, and again from mid-2025, when a large output gap made the old rule call for increases; it raised its rate faster than the rule predicted in 2022–2023, when inflation was high and the gap negative. A regression that lets the coefficients change in 2020Q1 suggests that the response to the gap almost disappeared after that date and the response to inflation grew. The joint test of that change gives _p_ #pe(B.p) with ordinary standard errors but between #fmt(p-rob-lo, d: 3) and #fmt(p-rob-hi, d: 3) with heteroskedasticity-robust ones, because the residuals are much calmer after 2020. Only #nw(moves-b.len()) rate changes inform the later period, and the bank tightened credit through reserve requirements and lending rules at the same time, so I read this as a description of the period, not as the effect of a new governor.
 
 The rule is the one proposed by #citet(<taylor1993>), in the partial-adjustment form used by #citet(<clarida2000>). For Taiwan, #citet(<chen2010>) find that a money-growth rule describes policy better before 1998 and a Taylor-type interest-rate rule better from 1998 to 2008, which supports an interest-rate rule for the period studied here. #citet(<chang2005>) estimates an extended Taylor rule in a VAR and finds that the discount rate responded to inflation and stock prices but not significantly to the output gap. For 2002–2017 I find the reverse for inflation and the gap. What this paper adds is an out-of-sample test of the years since 2018, fixed in advance, with a statement of what the test could and could not have detected.
 
@@ -205,7 +222,7 @@ Between #r.meta.est.at(0) and #r.meta.est.at(1) the discount rate ranged from #r
 
 The rule is
 $ i_t = c + rho thin i_(t-1) + b_pi thin pi_(t-1) + b_y thin y_(t-1) + epsilon_t, $ <eq-rule>
-where $i_t$ is the discount rate at the end of quarter $t$, $pi_(t-1)$ last quarter's inflation and $y_(t-1)$ last quarter's output gap. Inflation and the gap enter with a lag because the board, meeting in the last month of a quarter, has not seen that quarter's GDP and has only part of its price data. An inflation goal and a neutral rate, the two constants of a Taylor-type target, are absorbed into $c$, so neither needs to be assumed. The long-run responses are
+where $i_t$ is the discount rate after all decisions announced in quarter $t$, $pi_(t-1)$ last quarter's inflation and $y_(t-1)$ last quarter's output gap. Inflation and the gap enter with a lag because the board, meeting in the last month of a quarter, has not seen that quarter's GDP and has only part of its price data. An inflation goal and a neutral rate, the two constants of a Taylor-type target, are absorbed into $c$, so neither needs to be assumed. The long-run responses are
 $ beta = b_pi / (1 - rho), quad gamma = b_y / (1 - rho), $
 with standard errors from the delta method. I estimate @eq-rule by OLS on #r.meta.est.at(0)–#r.meta.est.at(1) (#m.n quarters). One change to the specification was allowed before freezing it: if the Breusch–Godfrey test with four lags @breusch1978 @godfrey1978 rejected serially uncorrelated residuals at 5 percent, a second lag of the rate would be added. The test gives _p_ #pe(r.meta.bg_p), so the rule keeps one lag.
 
@@ -237,7 +254,7 @@ Four further pieces were also fixed in advance:
 - Robustness: core CPI in place of CPI; a gap from the regression filter of #citet(<hamilton2018>), with a horizon of eight quarters and four lags, in place of the HP gap; the overnight interbank rate in place of the discount rate; and estimation from 1998Q1.
 - An ordered probit for the direction of each quarter's change (cut, hold or hike) on the same regressors, estimated on 2002–2017, reporting the predicted probability of a hike in each quarter since 2018.
 
-Three things were added after the first full run, all descriptive: the detection rates at several shift sizes (the minimum-detectable-effect search alone returned nothing, because even two points fell short of 80 percent), the bias-corrected $rho$, and the individual coefficients in supplement B. Nothing else changed after any post-2017 number had been computed.
+Three things were added after the first full run, all descriptive: the detection rates at several shift sizes (the minimum-detectable-effect search alone returned nothing, because even two points fell short of 80 percent), the bias-corrected $rho$, and the individual coefficients in supplement B. After a review of the draft I also added heteroskedasticity-robust standard errors and _p_-values for supplement B. The size check was announced when the specification was frozen, but its code was written after the first full run. Nothing else changed after any post-2017 number had been computed.
 
 = Results
 
@@ -324,11 +341,11 @@ The three largest errors are all negative. The cut in 2020Q1 (#sgn(eq("2020Q1"))
 
 = Robustness and supplements
 
-None of the variants detects a departure (@tab-rob, panel A). The smallest _p_-values come from the Hamilton gap (#fmt(r.variants.hamilton.p, d: 3)) and from supplement C, the rule with the federal funds rate and the exchange rate (#fmt(C.p, d: 3)). With core inflation, $hat(rho)$ is #fmt(r.variants.core.long_run.rho, d: 3), so its long-run responses are not defined. In supplement C, a one-point rise in the federal funds rate went with a #fmt(C.long_run.fedfunds)-point rise in Taiwan's discount rate in the long run (standard error #fmt(C.long_run.fedfunds_se)).
+None of the variants detects a departure (@tab-rob, panel A). The smallest _p_-values come from the Hamilton gap (#fmt(r.variants.hamilton.p, d: 3)) and from supplement C, the rule with the federal funds rate and the exchange rate (#fmt(C.p, d: 3)). With core inflation, $hat(rho)$ is #fmt(r.variants.core.long_run.rho, d: 3), so its long-run responses are not defined. In supplement C, a one-point rise in the federal funds rate went with a #fmt(C.long_run.fedfunds)-point rise in Taiwan's discount rate in the long run (standard error #fmt(C.long_run.fedfunds_se)). #metadata((inside: ep-in, outside: ep-out)) <episode-robustness>The hike-episode result is less robust than the main test. Its mean error stays above the 95 percent range with #names(ep-out.filter(k => k != "main")), but falls inside it with #names(ep-in)#if ep-in.any(k => ep(k).mean < 0) [, and under #names(ep-in.filter(k => ep(k).mean < 0)) it is negative].
 
-Supplement B gives the clearest sign of change. When the constant and both responses may shift from 2020Q1, the three shifts are jointly significant (_F_(#B.df1, #B.df2) = #fmt(B.F) with _p_ #pe(B.p)). The gap response falls by #fmt(calc.abs(B.coef.post_gap_hp_lag1.b), d: 3) (standard error #fmt(B.coef.post_gap_hp_lag1.se, d: 3)), close to the #fmt(m.coef.gap_hp_lag1.b, d: 3) that the 2002–2017 rule gives the gap, and the inflation response rises by #fmt(B.coef.post_cpi_yoy_lag1.b, d: 3) (standard error #fmt(B.coef.post_cpi_yoy_lag1.se, d: 3)). Taken at face value, after 2020 the rate followed inflation and barely responded to the output gap. Two cautions apply. The later period holds only #nw(moves-b.len()) rate changes, so a few episodes drive the estimates: the holds of 2021 and 2025–2026 and the hikes of 2022–2023. And the individual coefficients were added to the report after the first run.
+Supplement B gives the strongest sign of change, but a weaker one than its pre-specified test makes it look. When the constant and both responses may shift from 2020Q1, the three shifts are jointly significant with ordinary standard errors (_F_(#B.df1, #B.df2) = #fmt(B.F) with _p_ #pe(B.p)). Those standard errors assume the residuals are equally variable throughout, and they are not: their standard deviation is #fmt(B.resid_sd.before) points before 2020 and #fmt(B.resid_sd.after) after. With heteroskedasticity-robust standard errors, added after a review of the draft, the joint _p_-value is #fmt(p-rob.HC1, d: 3) (HC1), #fmt(p-rob.HC3, d: 3) (HC3) or #fmt(p-rob.HAC4, d: 3) (Newey–West, four lags). The gap response falls by #fmt(calc.abs(B.coef.post_gap_hp_lag1.b), d: 3) (HC1 standard error #fmt(B.coef.post_gap_hp_lag1.se_hc1, d: 3)), close to the #fmt(m.coef.gap_hp_lag1.b, d: 3) that the 2002–2017 rule gives the gap, and the inflation response rises by #fmt(B.coef.post_cpi_yoy_lag1.b, d: 3) (HC1 standard error #fmt(B.coef.post_cpi_yoy_lag1.se_hc1, d: 3)). Taken at face value, after 2020 the rate followed inflation and barely responded to the output gap. Two more cautions apply. The later period holds only #nw(moves-b.len()) rate changes, so a few episodes drive the estimates: the holds of 2021 and 2025–2026 and the hikes of 2022–2023. And the individual coefficients were added to the report after the first run.
 
-The ordered probit tells the same story in probabilities. In #nw(held-likely.len()) quarters since 2018 it put the chance of a hike above one half and the bank did not raise: #held-likely.map(i => pr.quarter.at(i)).join(", ", last: " and "). The probability peaked at #fmt(pr.p_hike.at(p-hike-max)) in #pr.quarter.at(p-hike-max). Of the #nw(hikes.len()) increases, #nw(hiked-unlikely.len()) came in quarters where the model gave a hike less than even odds.
+The ordered probit tells the same story in probabilities (@tab-probit). In #nw(held-likely.len()) quarters since 2018 it put the chance of a hike above one half and the bank did not raise: #held-likely.map(i => pr.quarter.at(i)).join(", ", last: " and "). The probability peaked at #fmt(pr.p_hike.at(p-hike-max)) in #pr.quarter.at(p-hike-max). Of the #nw(hikes.len()) increases, #nw(hiked-unlikely.len()) came in quarters where the model gave a hike less than even odds.
 
 #let lr(v, k) = if v.long_run.rho >= 1 [—] else [#fmt(v.long_run.at(k)) (#fmt(v.long_run.at(k + "_se")))]
 #let variants = (
@@ -357,20 +374,41 @@ The ordered probit tells the same story in probabilities. In #nw(held-likely.len
     )
     v(-0.2em)
     table(
-      columns: (1fr, auto, auto),
-      align: (left, right, right),
-      panel(3)[Panel B: supplement B, change in the rule from 2020Q1 (2002Q1–#r.meta.eval.at(1), $rho$ shared)],
-      [], [Change], [Std. error],
-      [Constant], sgn(B.coef.post_const.b), fmt(B.coef.post_const.se, d: 3),
-      [Inflation, $b_pi$], sgn(B.coef.post_cpi_yoy_lag1.b), fmt(B.coef.post_cpi_yoy_lag1.se, d: 3),
-      [Output gap, $b_y$], sgn(B.coef.post_gap_hp_lag1.b), fmt(B.coef.post_gap_hp_lag1.se, d: 3),
-      [Wald test, _F_(#B.df1, #B.df2)], fmt(B.F), [_p_ #pe(B.p)],
+      columns: (1fr, auto, auto, auto),
+      align: (left, right, right, right),
+      panel(4)[Panel B: supplement B, change in the rule from 2020Q1 (2002Q1–#r.meta.eval.at(1), $rho$ shared)],
+      [], [Change], [Std. error], [HC1 std. error],
+      [Constant], sgn(B.coef.post_const.b), fmt(B.coef.post_const.se, d: 3), fmt(B.coef.post_const.se_hc1, d: 3),
+      [Inflation, $b_pi$], sgn(B.coef.post_cpi_yoy_lag1.b), fmt(B.coef.post_cpi_yoy_lag1.se, d: 3), fmt(B.coef.post_cpi_yoy_lag1.se_hc1, d: 3),
+      [Output gap, $b_y$], sgn(B.coef.post_gap_hp_lag1.b), fmt(B.coef.post_gap_hp_lag1.se, d: 3), fmt(B.coef.post_gap_hp_lag1.se_hc1, d: 3),
+      [Wald test, _F_(#B.df1, #B.df2)], fmt(B.F), [_p_ #pe(B.p)], [_p_ #pe(p-rob.HC1)],
       rule(0.8pt),
     )
-    note[Panel A: long-run responses with delta-method standard errors in parentheses; "—" where $hat(rho)$ is at or above one. In supplement C the long-run responses to the federal funds rate and to the NT\$/US\$ change are #fmt(C.long_run.fedfunds) (#fmt(C.long_run.fedfunds_se)) and #fmt(C.long_run.ntd_yoy) (#fmt(C.long_run.ntd_yoy_se)). A _p_-value below 0.05 would read as a departure. Panel B: the individual changes were added after the first run; the Wald test was specified in advance.]
+    note[Panel A: long-run responses with delta-method standard errors in parentheses; "—" where $hat(rho)$ is at or above one. In supplement C the long-run responses to the federal funds rate and to the NT\$/US\$ change are #fmt(C.long_run.fedfunds) (#fmt(C.long_run.fedfunds_se)) and #fmt(C.long_run.ntd_yoy) (#fmt(C.long_run.ntd_yoy_se)). A _p_-value below 0.05 would read as a departure. Panel B: the Wald test with ordinary standard errors was specified in advance; the individual changes and the HC1 column were added after the first run. With HC3 or Newey–West (four lags) standard errors the Wald _p_-value is #fmt(p-rob.HC3, d: 3) or #fmt(p-rob.HAC4, d: 3).]
   },
   caption: [Variants and supplements],
 ) <tab-rob>
+
+#figure(
+  {
+    let years = range(int(pr.quarter.first().slice(0, 4)), int(pr.quarter.last().slice(0, 4)) + 1)
+    let cell(y, k) = {
+      let i = pr.quarter.position(x => x == str(y) + "Q" + str(k))
+      if i == none { [] } else if pr.actual.at(i) == 1 { strong(fmt(pr.p_hike.at(i))) } else { fmt(pr.p_hike.at(i)) }
+    }
+    table(
+      columns: (1fr,) + (auto,) * 4,
+      align: (left,) + (right,) * 4,
+      rule(0.8pt),
+      [], [Q1], [Q2], [Q3], [Q4],
+      rule(0.4pt),
+      ..years.map(y => (str(y),) + range(1, 5).map(k => cell(y, k))).flatten(),
+      rule(0.8pt),
+    )
+    note[Probability that the discount rate rises in the quarter, from an ordered probit for a cut, a hold or a hike on the lagged rate, inflation and the output gap, estimated on #r.meta.est.at(0)–#r.meta.est.at(1). Bold: the bank raised its rate in that quarter. It cut in #q(cuts.first()) and held in every other quarter.]
+  },
+  caption: [Predicted probability of a hike, #pr.quarter.first()–#pr.quarter.last()],
+) <tab-probit>
 
 = Limitations
 
@@ -386,9 +424,9 @@ Finally, the Hamilton filter's regression coefficients are estimated on the full
 
 = Conclusion
 
-Measured by the whole path of the discount rate, the CBC under Yang has not departed from the rule it followed under Perng in a way this test can detect. The test could only have caught shifts larger than two percentage points, so that result settles little.
+Measured by the whole path of the discount rate, the CBC under Yang has not departed from the rule it followed under Perng in a way this test can detect. Even a permanent shift of two percentage points would have been detected only #pct(det(2)) of the time, so that result settles little.
 
-What the data do show is a change in what the rate responded to. Before 2018 it moved with the output gap and not with inflation. Since 2020 the supplementary regression has it responding to inflation and hardly at all to the gap: the bank held when the gap was large and inflation moderate, and raised when inflation was high and the gap negative. Whether that reflects a new governor, different shocks or the bank's greater use of credit controls cannot be decided with #nw(moves-b.len()) rate changes. Real-time GDP would remove one source of doubt. A rule written in the inflation forecasts the bank publishes every quarter would test the forward-looking reading directly, and it is the next thing I would try.
+The data do suggest a change in what the rate responded to. Before 2018 it moved with the output gap and not with inflation. Since 2020 the supplementary regression has it responding to inflation and hardly at all to the gap: the bank held when the gap was large and inflation moderate, and raised when inflation was high and the gap negative. That evidence is moderate, not strong, once the standard errors allow for the calmer residuals after 2020. Whether the change reflects a new governor, different shocks or the bank's greater use of credit controls cannot be decided with #nw(moves-b.len()) rate changes. Real-time GDP would remove one source of doubt. A rule written in the inflation forecasts the bank publishes every quarter would test the forward-looking reading directly, and it is the next thing I would try.
 
 #set par(first-line-indent: 0em)
 #bibliography("refs.bib", title: "References", style: "chicago-author-date")

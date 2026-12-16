@@ -1,7 +1,10 @@
+import json
 import re
 
+import typst
+
 import run
-from study.config import PAPER
+from study.config import PAPER, RESULTS, ROOT
 
 MAIN = PAPER / "main.typ"
 # Decimals main.typ may contain: set values (test level, band ends, power target, p-value display floor).
@@ -41,3 +44,44 @@ def test_pdf_is_deterministic(tmp_path):
     run.paper(a)
     run.paper(b)
     assert a.read_bytes() == b.read_bytes()
+
+
+def _query(label: str) -> list:
+    return json.loads(typst.query(str(MAIN), f"<{label}>", root=str(ROOT), ignore_system_fonts=True))
+
+
+def _texts(node) -> list[str]:
+    if isinstance(node, dict):
+        return ([node["text"]] if isinstance(node.get("text"), str) else []) + \
+            [t for v in node.values() for t in _texts(v)]
+    if isinstance(node, list):
+        return [t for v in node for t in _texts(v)]
+    return []
+
+
+def _results() -> dict:
+    return json.loads((RESULTS / "results.json").read_text(encoding="utf-8"))
+
+
+def test_paper_shows_every_quarters_hike_probability():
+    shown = sorted(float(t) for t in _texts(_query("tab-probit")) if re.fullmatch(r"\d\.\d\d", t))
+    expected = sorted(_results()["probit"]["p_hike"])
+    assert len(shown) == len(expected)
+    assert all(abs(a - b) <= 0.005 + 1e-9 for a, b in zip(shown, expected))
+
+
+def test_paper_says_where_the_hike_episode_result_holds():
+    v = _results()["variants"]
+    inside = sorted(k for k, x in v.items() if x["episode"]["lo"] <= x["episode"]["mean"] <= x["episode"]["hi"])
+    meta = _query("episode-robustness")
+    assert meta, "the paper has no <episode-robustness> metadata"
+    assert sorted(meta[0]["value"]["inside"]) == inside
+    assert sorted(meta[0]["value"]["outside"]) == sorted(set(v) - set(inside))
+
+
+def test_paper_corrections_from_review():
+    text = MAIN.read_text(encoding="utf-8")
+    assert "at the end of quarter $t$" not in text   # i_t is the rate after the quarter's announced decisions
+    assert "could only have caught" not in text      # detection is under one half even at two points
+    assert "size check was announced" in text        # its code was written after the first run
+    assert "B.p_robust" in text                      # supplement B's robust p-values are reported
