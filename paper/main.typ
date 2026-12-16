@@ -237,7 +237,7 @@ Four further pieces were also fixed in advance:
 - Robustness: core CPI in place of CPI; a gap from the regression filter of #citet(<hamilton2018>), with a horizon of eight quarters and four lags, in place of the HP gap; the overnight interbank rate in place of the discount rate; and estimation from 1998Q1.
 - An ordered probit for the direction of each quarter's change (cut, hold or hike) on the same regressors, estimated on 2002–2017, reporting the predicted probability of a hike in each quarter since 2018.
 
-Two things were added after the first full run and are descriptive only: the detection rates at several shift sizes (the minimum-detectable-effect search alone returned nothing, because even two points fell short of 80 percent), the bias-corrected $rho$, and the individual coefficients in supplement B. Nothing else changed after any post-2017 number had been computed.
+Three things were added after the first full run, all descriptive: the detection rates at several shift sizes (the minimum-detectable-effect search alone returned nothing, because even two points fell short of 80 percent), the bias-corrected $rho$, and the individual coefficients in supplement B. Nothing else changed after any post-2017 number had been computed.
 
 = Results
 
@@ -376,7 +376,7 @@ The ordered probit tells the same story in probabilities. In #nw(held-likely.len
 
 The comparison has #n-eval quarters and #nw(moves.len()) rate changes. The weakness of the path test follows from that, and the 2020 split rests on the same #nw(moves-b.len()) changes.
 
-The output gap comes from today's GDP, revised and seasonally adjusted with hindsight, not from the data the board saw @orphanides2001. It is least reliable at the end of the sample: one-sided filters are noisiest at their last observation, and GDP for 2025–2026 has yet to be revised. The negative errors of 2025–2026 lean on exactly that part of the gap.
+The output gap comes from today's GDP, revised and seasonally adjusted with hindsight, not from the data the board saw @orphanides2001. It is least reliable at the end of the sample: one-sided filters are noisiest at their last observation, and GDP for 2025–2026 will still be revised. The negative errors of 2025–2026 lean on exactly that part of the gap.
 
 Much else changed after 2018 besides the governor: the pandemic, the global inflation of 2022, and the bank's turn to reserve requirements and credit controls. Any difference from the old rule belongs to the period. With these data I cannot separate a change in what the bank wanted from a change in the shocks it faced or the tools it chose.
 
