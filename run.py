@@ -1,14 +1,17 @@
-"""From raw data to results: `uv run python run.py data|freeze|results`."""
+"""From raw data to the paper: `uv run python run.py` (or one step: data|freeze|results|paper)."""
 import json
 import sys
 from pathlib import Path
 
+import typst
+
 from study import figures, quarterly, report, sources
-from study.config import DATA, PAPER, RESULTS
+from study.config import DATA, PAPER, PDF_TIMESTAMP, RESULTS, ROOT
 
 QUARTERLY = DATA / "quarterly.csv"
 SPEC = RESULTS / "spec.json"
 RESULTS_JSON = RESULTS / "results.json"
+PDF = PAPER / "taylor-rule-taiwan.pdf"
 
 
 def data() -> None:
@@ -52,6 +55,18 @@ def results(spec_path: Path = SPEC) -> dict:
     return res
 
 
+def paper(output: Path = PDF) -> None:
+    # Typst's bundled fonts only and a fixed timestamp, so the same results give the same PDF bytes anywhere.
+    typst.compile(str(PAPER / "main.typ"), output=str(output), root=str(ROOT),
+                  timestamp=PDF_TIMESTAMP, ignore_system_fonts=True)
+    print(f"wrote {output.name}")
+
+
 if __name__ == "__main__":
-    steps = {"data": data, "freeze": freeze, "results": results}
-    steps[sys.argv[1] if len(sys.argv) > 1 else "data"]()
+    steps = {"data": data, "freeze": freeze, "results": results, "paper": paper}
+    if len(sys.argv) > 1:
+        steps[sys.argv[1]]()
+    else:
+        data()
+        results()
+        paper()
