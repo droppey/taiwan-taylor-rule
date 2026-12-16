@@ -155,6 +155,8 @@ def test_split_wald_detects_break():
     out = inference.split_wald(data(seed=15, shift=0.3, shift_from="2020Q1"), Spec())
     assert (out["df1"], out["df2"]) == (3, 99 - 7)
     assert out["p"] < 0.001
+    assert set(out["coef"]) == {"post_const", "post_cpi_yoy_lag1", "post_gap_hp_lag1"}
+    assert abs(out["coef"]["post_const"]["b"] - 0.3) < 3 * out["coef"]["post_const"]["se"]
 
 
 def test_split_wald_no_break():
@@ -185,3 +187,11 @@ def test_verdict_wording():
     assert inference.verdict(0.03) == "deviation"
     assert inference.verdict(0.2) == "no deviation detected"
     assert inference.verdict(0.05) == "no deviation detected"
+
+
+def test_size_check_near_nominal(base):
+    df, _ = base
+    boot = inference.bootstrap(df, Spec(), n=300, seed=3)
+    out = inference.size(df, Spec(), boot, sets=100, draws=300)
+    assert out["datasets"] == 100 and out["dgp_rho"] == pytest.approx(boot.truth[1])
+    assert 0.0 < out["rate"] <= 0.12

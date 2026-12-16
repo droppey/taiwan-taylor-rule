@@ -167,7 +167,9 @@ def split_wald(df: pd.DataFrame, spec: Spec, split: str = SPLIT_B, end: str = EV
         R[row, X.columns.get_loc(f"post_{c}")] = 1.0
     t = res.f_test(R)
     return {"F": float(np.squeeze(t.fvalue)), "df1": int(t.df_num), "df2": int(t.df_denom),
-            "p": float(np.squeeze(t.pvalue))}
+            "p": float(np.squeeze(t.pvalue)),
+            "coef": {f"post_{c}": {"b": float(res.params[f"post_{c}"]), "se": float(res.bse[f"post_{c}"]),
+                                   "p": float(res.pvalues[f"post_{c}"])} for c in moved}}
 
 
 def _decisions(y: pd.Series, X: pd.DataFrame, spec: Spec) -> np.ndarray:
@@ -184,6 +186,22 @@ def ordered_probit(df: pd.DataFrame, spec: Spec, evaluate: tuple[str, str] = EVA
     prob = np.asarray(res.model.predict(res.params, exog=X2.drop(columns="const")))
     return pd.DataFrame({"p_cut": prob[:, 0], "p_hold": prob[:, 1], "p_hike": prob[:, 2],
                          "actual": _decisions(y2, X2, spec)}, index=X2.index)
+
+
+def size(df: pd.DataFrame, spec: Spec, boot: Boot, sets: int, draws: int, seed: int = SEED) -> dict:
+    """How often the main test rejects a rule that did not change: `sets` fake rate histories drawn from
+    the bias-corrected estimated rule with the actual drivers, each run through the whole test."""
+    p = spec.ar_lags
+    y, X = model.design(df, spec, spec.est_start, str(boot.quarters[-1]))
+    rng = np.random.default_rng([seed, 2])  # its own stream
+    shocks = boot.resid[rng.integers(0, len(boot.resid), (sets, len(y)))]
+    histories = model.simulate(boot.truth, X.to_numpy()[:, 1 + p:], _init(df, spec, spec.est_start), shocks)
+    rejected = 0
+    for r in range(sets):
+        fake = df.copy()
+        fake.loc[y.index, spec.rate] = histories[r]
+        rejected += rmsd_test(fake[spec.rate], bootstrap(fake, spec, n=draws, seed=r))["p"] < ALPHA
+    return {"datasets": sets, "draws": draws, "rate": rejected / sets, "dgp_rho": float(boot.truth[1:1 + p].sum())}
 
 
 def verdict(p: float) -> str:

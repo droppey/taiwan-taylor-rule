@@ -1,11 +1,14 @@
-"""From raw data to results: `uv run python run.py data|freeze`."""
+"""From raw data to results: `uv run python run.py data|freeze|results`."""
+import json
 import sys
+from pathlib import Path
 
-from study import quarterly, report, sources
-from study.config import DATA, RESULTS
+from study import figures, quarterly, report, sources
+from study.config import DATA, PAPER, RESULTS
 
 QUARTERLY = DATA / "quarterly.csv"
 SPEC = RESULTS / "spec.json"
+RESULTS_JSON = RESULTS / "results.json"
 
 
 def data() -> None:
@@ -27,6 +30,28 @@ def freeze() -> None:
     print("  long run: " + ", ".join(f"{k} {v:.3f}" for k, v in frozen["long_run"].items()))
 
 
+def results(spec_path: Path = SPEC) -> dict:
+    if not spec_path.exists():
+        raise SystemExit(f"{spec_path.name} is missing: run `uv run python run.py freeze` first")
+    frozen = json.loads(spec_path.read_text(encoding="utf-8"))
+    df = quarterly.load(QUARTERLY)
+    if report.freeze(df) != frozen:
+        raise SystemExit("the data no longer give the frozen specification: rebuild data/quarterly.csv "
+                         "from data/raw, or re-freeze and say so in the paper")
+    res = report.build(df, frozen)
+    report.write_json(res, RESULTS_JSON)
+    figures.path(res, PAPER / "fig1_path.svg")
+    figures.data(res, PAPER / "fig2_data.svg")
+    figures.errors(res, PAPER / "fig3_errors.svg")
+    for name, v in res["variants"].items():
+        print(f"{name:11s} rmsd {v['rmsd']:.3f}  p {v['p']:.4f}  {v['verdict']:22s} "
+              f"Chow p {v['chow']['p']:.4f}  hikes {v['episode']['mean']:+.3f} "
+              f"[{v['episode']['lo']:+.3f}, {v['episode']['hi']:+.3f}]")
+    print(f"MDE {res['mde']}  split 2020 p {res['split_2020']['p']:.4f}  "
+          f"size {res['size']['rate']:.3f} ({res['size']['datasets']} sets, rho {res['size']['dgp_rho']:.3f})")
+    return res
+
+
 if __name__ == "__main__":
-    steps = {"data": data, "freeze": freeze}
+    steps = {"data": data, "freeze": freeze, "results": results}
     steps[sys.argv[1] if len(sys.argv) > 1 else "data"]()

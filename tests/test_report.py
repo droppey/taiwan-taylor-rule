@@ -41,3 +41,79 @@ def test_write_json_is_stable(tmp_path):
     report.write_json({"b": 1.5, "a": "Δ"}, path)
     assert path.read_bytes() == '{\n  "b": 1.5,\n  "a": "Δ"\n}\n'.encode()
     assert json.loads(path.read_text(encoding="utf-8")) == {"b": 1.5, "a": "Δ"}
+
+
+# ---- results (Task 6): the whole pipeline on fake data, with few draws ----
+
+VARIANT_KEYS = {"coef", "long_run", "n", "r2", "sigma", "rho_corrected", "rmsd", "p", "verdict", "chow",
+                "episode", "path", "one_step"}
+
+
+@pytest.fixture(scope="module")
+def fake():
+    from tests.synthetic import full_data
+    df = full_data(seed=31)
+    frozen = report.freeze(df)
+    return df, frozen, report.build(df, frozen, n_boot=200, size_sets=8, size_draws=100)
+
+
+def test_every_variant_is_reported(fake):
+    _, _, res = fake
+    assert set(res["variants"]) == {"main", "core", "hamilton", "overnight", "fed_fx", "since_1998"}
+    for name, v in res["variants"].items():
+        assert set(v) == VARIANT_KEYS, name
+        assert v["verdict"] in ("deviation", "no deviation detected")
+        assert len(v["path"]["quarter"]) == 35 and v["path"]["quarter"][0] == "2018Q1"
+    assert set(res) == {"meta", "variants", "mde", "power", "split_2020", "probit", "series", "size"}
+    assert res["meta"]["ar_lags"] == 1 and res["meta"]["n_boot"] == 200
+
+
+def test_variants_use_their_own_columns_and_start(fake):
+    _, _, res = fake
+    v = res["variants"]
+    assert "core_yoy_lag1" in v["core"]["coef"] and "gap_hamilton_lag1" in v["hamilton"]["coef"]
+    assert "rate_on_lag1" in v["overnight"]["coef"] and {"fedfunds_lag1", "ntd_yoy_lag1"} <= set(v["fed_fx"]["coef"])
+    assert v["main"]["n"] == 64 and v["since_1998"]["n"] == 80
+
+
+def test_variants_use_the_frozen_lags(fake):
+    df, frozen, _ = fake
+    res = report.build(df, {**frozen, "ar_lags": 2}, n_boot=50, size_sets=2, size_draws=50)
+    assert all(any(k.endswith("_lag2") for k in v["coef"]) for v in res["variants"].values())
+
+
+def test_main_path_is_the_bootstrap_band(fake):
+    from study import inference
+    from study.model import Spec
+    df, _, res = fake
+    band = inference.band(inference.bootstrap(df, Spec(), n=200))
+    assert res["variants"]["main"]["path"]["median"] == pytest.approx(band["median"].tolist())
+    assert res["variants"]["main"]["path"]["lo"] == pytest.approx(band["lo"].tolist())
+
+
+def test_no_nan_in_json(fake, tmp_path):
+    _, _, res = fake
+    path = tmp_path / "results.json"
+    report.write_json(res, path)
+    text = path.read_text(encoding="utf-8")
+    assert "NaN" not in text and "Infinity" not in text
+    json.loads(text)
+
+
+def test_power_curve_reported(fake):
+    _, _, res = fake
+    assert res["power"]["d"] == [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0]
+    rates = res["power"]["rate"]
+    assert all(0 <= x <= 1 for x in rates) and rates == sorted(rates)
+
+
+def test_size_check_reported(fake):
+    _, _, res = fake
+    assert res["size"]["datasets"] == 8 and res["size"]["draws"] == 100
+    assert 0 <= res["size"]["rate"] <= 1 and res["size"]["dgp_rho"] < 1
+
+
+def test_results_refuse_without_spec(tmp_path):
+    import run
+    with pytest.raises(SystemExit, match="freeze"):
+        run.results(spec_path=tmp_path / "missing.json")

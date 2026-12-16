@@ -32,6 +32,8 @@ EPISODE_BAND = (0.025, 0.975)
 POWER = 0.8
 MDE_STEP = 0.05
 MDE_MAX = 2.0
+SIZE_SETS = 400               # calibrated check of the main test's false-positive rate
+SIZE_DRAWS = 500
 
 # Paper
 PDF_TIMESTAMP = 1797379200    # 2026-12-16 00:00 UTC, so the PDF bytes do not change between runs
