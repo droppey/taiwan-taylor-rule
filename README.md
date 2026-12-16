@@ -1,6 +1,6 @@
 # Taiwan's discount rate after 2018: a test against the 2002–2017 policy rule
 
-Has Taiwan's central bank (the Central Bank of the Republic of China (Taiwan), or CBC) set its discount rate since Yang Chin-long became governor in 2018 the way it did under his predecessor, Perng Fai-nan? This repository holds a ten-page paper on that question, [paper/taylor-rule-taiwan.pdf](paper/taylor-rule-taiwan.pdf), and the code that goes from the raw downloads to the PDF in one command.
+Has Taiwan's central bank (the Central Bank of the Republic of China (Taiwan), or CBC) set its discount rate since Yang Chin-long became governor in 2018 the way it did under his predecessor, Perng Fai-nan? This repository holds an eleven-page paper on that question, [paper/taylor-rule-taiwan.pdf](paper/taylor-rule-taiwan.pdf), and the code that goes from the raw downloads to the PDF in one command.
 
 ## Result
 
@@ -42,6 +42,8 @@ The announcement dates come from an earlier project, [cbc-rates-financial-stocks
 Every raw download is committed in `data/raw/`, as downloaded on 16 December 2026. GDP is revised, so a later download would give slightly different numbers; the saved files let anyone reproduce the paper exactly. The code reads a saved file when it exists and downloads only what is missing.
 
 ### Licenses
+
+The code is released under the [MIT License](LICENSE); the data keep their own terms, below.
 
 The CBC and DGBAS data are used under the Open Government Data License, version 1.0 (政府資料開放授權條款－第1版, https://data.gov.tw/license). Each agency's open-data declaration for its website ([CBC](https://www.cbc.gov.tw/tw/cp-307-36676-DE020-1.html), [DGBAS](https://www.dgbas.gov.tw/cp.aspx?n=3605)) places the data and materials published there under that license: free, for any purpose, including redistribution and derived works, on condition that the source is credited. The license is compatible with CC BY 4.0. The attribution it asks for:
 
