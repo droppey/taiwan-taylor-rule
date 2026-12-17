@@ -65,6 +65,18 @@ def test_bias_correction_moves_rho_toward_truth():
     assert abs(np.mean(corrected) - 0.95) < abs(np.mean(ols) - 0.95)
 
 
+def test_correction_checks_every_root_and_leaves_explosive_rows_alone():
+    # AR(2) with a1 + a2 < 1 but a root near -1.11: the old sum check called it stationary
+    assert not inference._stationary(np.array([0.0, -0.3, 0.9]), 2)
+    assert inference._stationary(np.array([0.0, 1.1, -0.3]), 2)
+    bias = np.array([0.0, -0.05, 0.0])
+    raw = np.array([[0.1, 1.02, 0.0], [0.1, 0.9, 0.0], [0.1, 0.98, 0.0]])
+    out = inference._correct(raw, bias, 1)
+    assert out[0, 1] == raw[0, 1]                         # already explosive: Kilian leaves it uncorrected
+    assert out[1, 1] == pytest.approx(0.95)               # full correction
+    assert 0.98 <= out[2, 1] < 1                          # correction shrunk to stay below one
+
+
 def test_band_orders_quantiles(base):
     _, boot = base
     b = inference.band(boot)
@@ -204,3 +216,5 @@ def test_split_wald_reports_robust_p_values():
     assert out["p_robust"]["HC1"] != out["p"]
     assert all(c["se_hc1"] > 0 for c in out["coef"].values())
     assert set(out["resid_sd"]) == {"before", "after"} and min(out["resid_sd"].values()) > 0
+    assert set(out["F_robust"]) == {"HC1", "HC3", "HAC4"} and out["F_robust"]["HC1"] != out["F"]
+    assert set(out["before"]) == set(c.removeprefix("post_") for c in out["coef"])

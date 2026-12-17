@@ -59,15 +59,29 @@ def hp_gap_one_sided(log_gdp: pd.Series, lamb: float = HP_LAMBDA, min_obs: int =
     return gap
 
 
-def hamilton_gap(log_gdp: pd.Series, h: int = HAMILTON_H, p: int = HAMILTON_P) -> pd.Series:
-    """Residual of y_t on a constant and y_{t-h}, ..., y_{t-h-p+1} (Hamilton 2018), one full-sample OLS."""
+def hamilton_gap(log_gdp: pd.Series, h: int = HAMILTON_H, p: int = HAMILTON_P,
+                 min_obs: int = HP_MIN_OBS) -> pd.Series:
+    """Residual of y_t on a constant and y_{t-h}, ..., y_{t-h-p+1} (Hamilton 2018), with the regression run
+    on the data up to t only, like the one-sided HP gap. Starts once `min_obs` regression rows exist."""
     y = log_gdp.to_numpy()
-    rows = range(h + p - 1, len(y))
-    X = np.array([[1.0] + [y[t - h - j] for j in range(p)] for t in rows])
-    beta = np.linalg.lstsq(X, y[h + p - 1:], rcond=None)[0]
+    first = h + p - 1
+    X = np.array([[1.0] + [y[t - h - j] for j in range(p)] for t in range(first, len(y))])
+    Y = y[first:]
     gap = pd.Series(np.nan, index=log_gdp.index, name="gap_hamilton")
-    gap.iloc[h + p - 1:] = y[h + p - 1:] - X @ beta
+    for i in range(min_obs - 1, len(Y)):
+        beta = np.linalg.lstsq(X[:i + 1], Y[:i + 1], rcond=None)[0]
+        gap.iloc[first + i] = Y[i] - X[i] @ beta
     return gap
+
+
+def _cpi() -> tuple[pd.Series, pd.Series]:
+    """Headline and core CPI, picked by name rather than position, so a reordered reply cannot swap them."""
+    cpi = sources.dgbas(*CPI_QUERY)
+    core = [c for c in cpi.columns if "核心" in c]
+    headline = [c for c in cpi.columns if "核心" not in c]
+    if len(core) != 1 or len(headline) != 1:
+        raise ValueError(f"unexpected CPI columns: {list(cpi.columns)}")
+    return cpi[headline[0]], cpi[core[0]]
 
 
 def _log_gdp() -> pd.Series:
@@ -82,14 +96,14 @@ def _log_gdp() -> pd.Series:
 def build() -> pd.DataFrame:
     quarters = pd.period_range(FIRST_Q, EVAL[1], freq="Q")
     span = (FIRST_Q, EVAL[1])
-    cpi = sources.dgbas(*CPI_QUERY)
+    cpi, core = _cpi()
     log_gdp = _log_gdp()
     df = pd.DataFrame({
         "rate": policy_rate(sources.cbc_rate_table(), sources.announcements(),
                             sources.cbc_monthly(*DISCOUNT), *span),
         "rate_on": quarterly_mean(sources.cbc_monthly(*OVERNIGHT), *span),
-        "cpi_yoy": yoy(quarterly_mean(cpi.iloc[:, 0], *span)),
-        "core_yoy": yoy(quarterly_mean(cpi.iloc[:, 1], *span)),
+        "cpi_yoy": yoy(quarterly_mean(cpi, *span)),
+        "core_yoy": yoy(quarterly_mean(core, *span)),
         "gap_hp": hp_gap_one_sided(log_gdp),
         "gap_hamilton": hamilton_gap(log_gdp),
         "fedfunds": quarterly_mean(sources.fred(FEDFUNDS), *span),
@@ -105,7 +119,7 @@ def check(df: pd.DataFrame) -> list[str]:
     for col in COLUMNS:
         if (missing := [str(q) for q in holes.index[holes[col].isna()]]):
             problems.append(f"{col} is missing in {missing}")
-    cpi = sources.dgbas(*CPI_QUERY).iloc[:, 0]
+    cpi = _cpi()[0]
     diff = (yoy(cpi) - sources.cbc_monthly(*CPI_YOY_OFFICIAL)).dropna().abs()
     if diff.empty or diff.max() > 0.02:
         problems.append(f"CPI year-on-year vs EF07M01: {len(diff)} months, largest gap {diff.max():.3f} pp (limit 0.02)")

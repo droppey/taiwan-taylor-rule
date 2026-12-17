@@ -69,6 +69,15 @@ def test_long_run_sums_two_lags():
     assert lr["rho_se"] == pytest.approx(np.sqrt(0.02))
 
 
+def test_long_run_is_undefined_at_a_unit_root():
+    names = ["const", "rate_lag1", "cpi_yoy_lag1", "gap_hp_lag1"]
+    for rho in (1.0, 1.001):  # 1.0 used to divide by zero
+        res = SimpleNamespace(params=pd.Series([0.1, rho, 0.3, 0.05], index=names),
+                              cov_params=lambda: pd.DataFrame(np.eye(4) * 0.01, index=names, columns=names))
+        lr = model.long_run(res, Spec())
+        assert lr["rho"] == pytest.approx(rho) and lr["cpi_yoy"] is None and lr["gap_hp_se"] is None
+
+
 def test_one_step_uses_actual_lags(small):
     params = np.array([0.1, 0.5, 0.2, -0.1])
     fitted = model.one_step(params, small, Spec(), "2001Q1", "2001Q2")

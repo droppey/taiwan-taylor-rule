@@ -58,7 +58,10 @@ def path(results: dict, out: Path) -> None:
         top = max(max(s["rate"]), max(v["hi"]))
         ax.text(xs[i0] + 0.15, top, "New governor", color=INK2, va="top", fontsize=8)
         ax.set_xlim(xs[0] - 0.25, xs[-1] + 0.25)
-        ax.set_ylim(bottom=min(0, min(v["lo"])))
+        bottom = min(0, np.floor(min(v["lo"])))  # a whole-point tick below the band, which goes under zero
+        if bottom < 0:
+            ax.axhline(0, color=AXIS, linewidth=0.8)
+        ax.set_ylim(bottom=bottom)
         ax.set_ylabel("Percent")
         handles, labels = ax.get_legend_handles_labels()
         ax.legend([handles[i] for i in (1, 2, 0)], [labels[i] for i in (1, 2, 0)], loc="upper left")
@@ -113,7 +116,8 @@ def errors(results: dict, out: Path) -> None:
             if all(abs(k - j) >= 4 for j in named):
                 named.append(k)
         for k in named:
-            ax.text(x[k], err[k] + np.sign(err[k]) * span * 0.04, q[k], ha="center",
+            # beyond the bar and the dashed band line, whichever is farther out, so the line never crosses the label
+            ax.text(x[k], np.sign(err[k]) * (max(abs(err[k]), band) + span * 0.04), q[k], ha="center",
                     va="bottom" if err[k] > 0 else "top", color=INK, fontsize=7.5)
         ax.set_xlim(x[0] - 0.25, x[-1] + 0.25)
         ax.set_ylabel("Actual minus prediction (pp)")

@@ -46,12 +46,23 @@ def _reestimate(gen: np.ndarray, drivers: np.ndarray, init: np.ndarray, resid: n
     return np.linalg.solve(Xt @ Xb, Xt @ rebuilt[..., None])[..., 0]
 
 
+def _stationary(row: np.ndarray, p: int) -> bool:
+    """Every root of the rate's AR(p) part inside the unit circle: the companion matrix's largest |eigenvalue| < 1."""
+    companion = np.eye(p, k=-1)
+    companion[0] = row[1:1 + p]
+    return bool(np.abs(np.linalg.eigvals(companion)).max() < 1)
+
+
 def _correct(raw: np.ndarray, bias: np.ndarray, p: int) -> np.ndarray:
-    """Kilian (1998): subtract the bias, shrinking the correction in 0.01 steps for rows it would push to rho >= 1."""
+    """Kilian (1998): a row that is already non-stationary is left as it is; otherwise subtract the bias,
+    shrinking the correction in 0.01 steps while it would make the row non-stationary."""
     out = raw - bias
-    for j in np.where(out[:, 1:1 + p].sum(axis=1) >= 1)[0]:
+    for j in range(len(raw)):
+        if not _stationary(raw[j], p):
+            out[j] = raw[j]
+            continue
         share = 1.0
-        while share > 0 and (raw[j] - share * bias)[1:1 + p].sum() >= 1:
+        while share > 0 and not _stationary(raw[j] - share * bias, p):
             share = round(share - 0.01, 2)
         out[j] = raw[j] - max(share, 0.0) * bias
     return out
@@ -173,9 +184,13 @@ def split_wald(df: pd.DataFrame, spec: Spec, split: str = SPLIT_B, end: str = EV
     t = res.f_test(R)
     robust = {"HC1": ols.fit(cov_type="HC1"), "HC3": ols.fit(cov_type="HC3"),
               "HAC4": ols.fit(cov_type="HAC", cov_kwds={"maxlags": 4})}
+    tests = {k: r.f_test(R) for k, r in robust.items()}
     return {"F": float(np.squeeze(t.fvalue)), "df1": int(t.df_num), "df2": int(t.df_denom),
             "p": float(np.squeeze(t.pvalue)),
-            "p_robust": {k: float(np.squeeze(r.f_test(R).pvalue)) for k, r in robust.items()},
+            "p_robust": {k: float(np.squeeze(r.pvalue)) for k, r in tests.items()},
+            "F_robust": {k: float(np.squeeze(r.fvalue)) for k, r in tests.items()},
+            # the responses before the split, from this same regression, so the changes have a baseline
+            "before": {c: {"b": float(res.params[c]), "se_hc1": float(robust["HC1"].bse[c])} for c in moved},
             "resid_sd": {"before": float(res.resid[post == 0].std()), "after": float(res.resid[post == 1].std())},
             "coef": {f"post_{c}": {"b": float(res.params[f"post_{c}"]), "se": float(res.bse[f"post_{c}"]),
                                    "p": float(res.pvalues[f"post_{c}"]),
@@ -192,6 +207,8 @@ def ordered_probit(df: pd.DataFrame, spec: Spec, evaluate: tuple[str, str] = EVA
     y, X = model.design(df, spec, start, est_end)
     endog = pd.Series(pd.Categorical(_decisions(y, X, spec), categories=[-1, 0, 1], ordered=True), index=X.index)
     res = OrderedModel(endog, X.drop(columns="const"), distr="probit").fit(method="bfgs", disp=False)
+    if not res.mle_retvals["converged"]:
+        raise RuntimeError("the ordered probit did not converge")
     y2, X2 = model.design(df, spec, ev_start, ev_end)
     prob = np.asarray(res.model.predict(res.params, exog=X2.drop(columns="const")))
     return pd.DataFrame({"p_cut": prob[:, 0], "p_hold": prob[:, 1], "p_hike": prob[:, 2],

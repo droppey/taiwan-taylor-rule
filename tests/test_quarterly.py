@@ -77,9 +77,17 @@ def test_yoy_by_hand():
 
 def test_hamilton_gap_of_a_line_is_zero():
     x = pd.Series(50 + 2.0 * np.arange(40), index=pd.period_range("1990Q1", periods=40, freq="Q"))
-    gap = quarterly.hamilton_gap(x)
-    assert gap[:11].isna().all()
-    assert np.abs(gap[11:]).max() < 1e-8
+    gap = quarterly.hamilton_gap(x, min_obs=6)
+    assert gap[:16].isna().all()  # 11 quarters of lags, then 6 regression rows
+    assert np.abs(gap[16:]).max() < 1e-8
+
+
+def test_hamilton_gap_ignores_future():
+    rng = np.random.default_rng(2)
+    x = pd.Series(np.cumsum(rng.normal(0.8, 1.0, 80)), index=pd.period_range("1990Q1", periods=80, freq="Q"))
+    changed = x.copy()
+    changed[61:] += 5.0
+    pd.testing.assert_series_equal(quarterly.hamilton_gap(x)[:61], quarterly.hamilton_gap(changed)[:61])
 
 
 def test_one_sided_gap_ignores_future():

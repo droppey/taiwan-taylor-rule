@@ -85,3 +85,25 @@ def test_paper_corrections_from_review():
     assert "could only have caught" not in text      # detection is under one half even at two points
     assert "size check was announced" in text        # its code was written after the first run
     assert "B.p_robust" in text                      # supplement B's robust p-values are reported
+
+
+def test_committed_pdf_and_figures_are_fresh(tmp_path):
+    """The PDF and figures in the repo are what the current code and results build; rerun run.py if this fails."""
+    from study import figures
+    res = _results()
+    for name, draw in (("fig1_path.svg", figures.path), ("fig2_data.svg", figures.data), ("fig3_errors.svg", figures.errors)):
+        draw(res, tmp_path / name)
+        assert (tmp_path / name).read_bytes() == (PAPER / name).read_bytes(), name
+    out = tmp_path / "paper.pdf"
+    run.paper(out)
+    assert out.read_bytes() == run.PDF.read_bytes(), "the committed PDF is stale"
+
+
+def test_no_typst_punctuation_traps():
+    """Markup that Typst renders wrongly: a semicolon right after #expr ends the expression and vanishes,
+    and an apostrophe after a digit or a closing parenthesis comes out as a prime or an opening quote."""
+    text = MAIN.read_text(encoding="utf-8")
+    for pattern, what in ((r"#[\w.\-]+(\([^()\n]*\))?;\s", "write \\; after #expr"),
+                          (r"\d'", "use ’ after a digit"), (r"\)'", "use ’ after a parenthesis")):
+        hits = [m.group(0) for m in re.finditer(pattern, text)]
+        assert not hits, f"{what}: {hits}"

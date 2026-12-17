@@ -50,11 +50,16 @@ def fit(df: pd.DataFrame, spec: Spec, start: str, end: str):
 
 
 def long_run(res, spec: Spec) -> dict:
-    """rho = sum of rate lags; each driver's long-run effect b/(1-rho) with a delta-method s.e."""
+    """rho = sum of rate lags; each driver's long-run effect b/(1-rho) with a delta-method s.e.
+
+    With rho at or above one the rate never settles, so the long-run effects are None, not a meaningless ratio.
+    """
     params, cov = res.params, res.cov_params()
     lags = [f"{spec.rate}_lag{k}" for k in range(1, spec.ar_lags + 1)]
     rho = params[lags].sum()
     out = {"rho": rho, "rho_se": float(np.sqrt(cov.loc[lags, lags].to_numpy().sum()))}
+    if rho >= 1:
+        return out | {k: None for v in spec.drivers for k in (v, f"{v}_se")}
     for v in spec.drivers:
         b = params[f"{v}_lag1"]
         grad = pd.Series(0.0, index=params.index)

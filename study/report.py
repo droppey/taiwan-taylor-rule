@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import statsmodels.api as sm
 
 from study import inference, model
 from study.config import ALPHA, EST, EVAL, LONG_START, N_BOOT, SEED, SIZE_DRAWS, SIZE_SETS
@@ -31,7 +32,7 @@ def freeze(df: pd.DataFrame) -> dict:
     res = model.fit(df, spec, *EST)
     return {"ar_lags": spec.ar_lags, "bg_p": bg, "est": list(EST), "n": int(res.nobs),
             "params": {k: float(v) for k, v in res.params.items()},
-            "long_run": {k: float(v) for k, v in model.long_run(res, spec).items()}}
+            "long_run": {k: None if v is None else float(v) for k, v in model.long_run(res, spec).items()}}
 
 
 def same_spec(a, b, rel: float = 1e-6, tol: float = 1e-9) -> bool:
@@ -48,6 +49,27 @@ def same_spec(a, b, rel: float = 1e-6, tol: float = 1e-9) -> bool:
 
 def _quarters(index) -> list[str]:
     return [str(q) for q in index]
+
+
+def _inflation_pull(df: pd.DataFrame, spec: Spec, res) -> dict:
+    """How far the inflation term alone moves the projection: the rule's path without shocks, minus the same
+    path with the inflation response set to zero."""
+    x = model.design(df, spec, *EVAL)[1]
+    params = res.params.to_numpy()
+    none = params.copy()
+    none[list(res.params.index).index(f"{spec.inflation}_lag1")] = 0.0
+    drivers, init = x.to_numpy()[:, 1 + spec.ar_lags:], inference._init(df, spec, EVAL[0])
+    pull = model.simulate(params, drivers, init, None)[0] - model.simulate(none, drivers, init, None)[0]
+    return {"quarter": _quarters(x.index), "pull": pull.tolist()}
+
+
+def _without(df: pd.DataFrame, spec: Spec, quarters: list[str]) -> dict:
+    """The rule re-estimated without some quarters: a description of which quarters drive a coefficient."""
+    y, X = model.design(df, spec, spec.est_start, EST[1])
+    keep = ~X.index.isin(pd.PeriodIndex(quarters, freq="Q"))
+    res = sm.OLS(y[keep], X[keep]).fit()
+    return {"dropped": quarters, "coef": {k: {"b": res.params[k], "se": res.bse[k], "p": res.pvalues[k]}
+                                          for k in res.params.index}}
 
 
 def _variant(df: pd.DataFrame, spec: Spec, n_boot: int) -> tuple[dict, Boot]:
@@ -88,6 +110,10 @@ def build(df: pd.DataFrame, frozen: dict, n_boot: int = N_BOOT, size_sets: int =
         "mde": inference.mde(boots["main"]),
         "power": {"d": POWER_GRID, "rate": [inference.detection_rate(boots["main"], d) for d in POWER_GRID]},
         "split_2020": inference.split_wald(df, main),
+        # added after an outside review: what drives the negative inflation response, and what it does
+        "without_2008q4": _without(df, main, ["2008Q4"]),
+        "inflation_pull": {k: _inflation_pull(df, s, model.fit(df, s, s.est_start, EST[1]))
+                           for k, s in specs.items() if k in ("main", "core", "fed_fx")},
         "probit": {"quarter": _quarters(probit.index), **{c: probit[c].tolist() for c in probit.columns}},
         "series": {"quarter": _quarters(series.index), **{c: series[c].tolist() for c in series.columns}},
         "size": inference.size(df, main, boots["main"], size_sets, size_draws),

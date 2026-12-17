@@ -65,7 +65,10 @@ def test_every_variant_is_reported(fake):
         assert set(v) == VARIANT_KEYS, name
         assert v["verdict"] in ("deviation", "no deviation detected")
         assert len(v["path"]["quarter"]) == 35 and v["path"]["quarter"][0] == "2018Q1"
-    assert set(res) == {"meta", "variants", "mde", "power", "split_2020", "probit", "series", "size"}
+    assert set(res) == {"meta", "variants", "mde", "power", "split_2020", "without_2008q4", "inflation_pull",
+                        "probit", "series", "size"}
+    assert set(res["inflation_pull"]) == {"main", "core", "fed_fx"}
+    assert len(res["inflation_pull"]["main"]["pull"]) == 35 and res["without_2008q4"]["dropped"] == ["2008Q4"]
     assert res["meta"]["ar_lags"] == 1 and res["meta"]["n_boot"] == 200
 
 
