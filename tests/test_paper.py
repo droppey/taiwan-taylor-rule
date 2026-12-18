@@ -7,8 +7,8 @@ import run
 from study.config import PAPER, RESULTS, ROOT
 
 MAIN = PAPER / "main.typ"
-# Decimals main.typ may contain: set values (test level, band ends, power target, p-value display floor).
-SET_DECIMALS = {"0.05", "0.8", "0.9", "0.95", "0.001"}
+# Decimals main.typ may contain: set values (test level, band ends, power target, p-value display floor, ±1.96 band).
+SET_DECIMALS = {"0.05", "0.8", "0.9", "0.95", "0.001", "1.96"}
 # Whole-number percentages that are set values or facts: the CBC's 0%-2% range, test level and bands, widths.
 SET_PERCENTS = {"0", "2", "5", "80", "90", "95", "100"}
 REQUIRED = {"taylor1993", "clarida2000", "orphanides2001", "chow1960", "hodrick1997",
@@ -85,6 +85,10 @@ def test_paper_corrections_from_review():
     assert "could only have caught" not in text      # detection is under one half even at two points
     assert "size check was announced" in text        # its code was written after the first run
     assert "B.p_robust" in text                      # supplement B's robust p-values are reported
+    assert "because the residuals are much calmer after 2020" not in text
+    assert "allow for the calmer residuals after 2020" not in text
+    assert "held the median path" not in text        # inflation_pull compares deterministic OLS paths without shocks
+    assert "m.coef.gap_hp_lag1.se_hc1" in text       # Table 1 reports HC1 standard errors alongside OLS
 
 
 def test_committed_pdf_and_figures_are_fresh(tmp_path):
@@ -103,7 +107,7 @@ def test_no_typst_punctuation_traps():
     """Markup that Typst renders wrongly: a semicolon right after #expr ends the expression and vanishes,
     and an apostrophe after a digit or a closing parenthesis comes out as a prime or an opening quote."""
     text = MAIN.read_text(encoding="utf-8")
-    for pattern, what in ((r"#[\w.\-]+(\([^()\n]*\))?;\s", "write \\; after #expr"),
+    for pattern, what in ((r"#[\w.\-]+(\([^()\n]*\))?(\[[^\[\]\n]*\])*;\s", "write \\; after #expr"),
                           (r"\d'", "use ’ after a digit"), (r"\)'", "use ’ after a parenthesis")):
         hits = [m.group(0) for m in re.finditer(pattern, text)]
         assert not hits, f"{what}: {hits}"

@@ -44,9 +44,9 @@ def design(df: pd.DataFrame, spec: Spec, start: str, end: str) -> tuple[pd.Serie
     return y, X
 
 
-def fit(df: pd.DataFrame, spec: Spec, start: str, end: str):
+def fit(df: pd.DataFrame, spec: Spec, start: str, end: str, cov_type: str = "nonrobust"):
     y, X = design(df, spec, start, end)
-    return sm.OLS(y, X).fit()
+    return sm.OLS(y, X).fit(cov_type=cov_type)
 
 
 def long_run(res, spec: Spec) -> dict:

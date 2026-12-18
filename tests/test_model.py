@@ -45,6 +45,14 @@ def test_fit_recovers_known_params():
         assert abs(res.params[name] - value) < 3 * res.bse[name], name
 
 
+def test_fit_supports_hc1():
+    df = rule_data(100, sigma=0.1, seed=9)
+    ols = model.fit(df, Spec(), str(df.index[1]), str(df.index[-1]))
+    hc1 = model.fit(df, Spec(), str(df.index[1]), str(df.index[-1]), cov_type="HC1")
+    np.testing.assert_allclose(hc1.params, ols.params)
+    assert (hc1.bse > 0).all() and not np.allclose(hc1.bse, ols.bse)
+
+
 def test_long_run_by_hand():
     names = ["const", "rate_lag1", "cpi_yoy_lag1", "gap_hp_lag1"]
     params = pd.Series([0.1, 0.8, 0.3, 0.05], index=names)

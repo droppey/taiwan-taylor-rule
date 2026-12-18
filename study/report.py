@@ -74,13 +74,15 @@ def _without(df: pd.DataFrame, spec: Spec, quarters: list[str]) -> dict:
 
 def _variant(df: pd.DataFrame, spec: Spec, n_boot: int) -> tuple[dict, Boot]:
     res = model.fit(df, spec, spec.est_start, EST[1])
+    hc1 = model.fit(df, spec, spec.est_start, EST[1], cov_type="HC1")
     boot = inference.bootstrap(df, spec, n=n_boot)
     band = inference.band(boot)
     actual = df[spec.rate].reindex(boot.quarters)
     test = inference.rmsd_test(actual, boot)
     errors = actual - model.one_step(res.params.to_numpy(), df, spec, *EVAL)
     return {
-        "coef": {k: {"b": res.params[k], "se": res.bse[k], "p": res.pvalues[k]} for k in res.params.index},
+        "coef": {k: {"b": res.params[k], "se": res.bse[k], "se_hc1": hc1.bse[k], "p": res.pvalues[k]}
+                 for k in res.params.index},
         "long_run": model.long_run(res, spec),
         "n": int(res.nobs), "r2": res.rsquared, "sigma": math.sqrt(res.scale),
         "rho_corrected": boot.truth[1:1 + spec.ar_lags].sum(),

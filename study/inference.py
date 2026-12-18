@@ -223,11 +223,12 @@ def size(df: pd.DataFrame, spec: Spec, boot: Boot, sets: int, draws: int, seed: 
     rng = np.random.default_rng([seed, 2])  # its own stream
     shocks = boot.resid[rng.integers(0, len(boot.resid), (sets, len(y)))]
     histories = model.simulate(boot.truth, X.to_numpy()[:, 1 + p:], _init(df, spec, spec.est_start), shocks)
+    evaluate = (str(boot.quarters[0]), str(boot.quarters[-1]))
     rejected = 0
     for r in range(sets):
         fake = df.copy()
         fake.loc[y.index, spec.rate] = histories[r]
-        rejected += rmsd_test(fake[spec.rate], bootstrap(fake, spec, n=draws, seed=r))["p"] < ALPHA
+        rejected += rmsd_test(fake[spec.rate], bootstrap(fake, spec, evaluate=evaluate, n=draws, seed=r))["p"] < ALPHA
     return {"datasets": sets, "draws": draws, "rate": rejected / sets, "dgp_rho": float(boot.truth[1:1 + p].sum())}
 
 

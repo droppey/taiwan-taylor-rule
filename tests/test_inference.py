@@ -209,6 +209,13 @@ def test_size_check_near_nominal(base):
     assert 0.0 < out["rate"] <= 0.12
 
 
+def test_size_uses_boot_evaluate_window():
+    df = rule_data(n=85, start="2001Q4", seed=19)  # ends 2022Q4, before EVAL[1]
+    boot = inference.bootstrap(df, Spec(), evaluate=("2018Q1", "2022Q4"), n=100, seed=5)
+    out = inference.size(df, Spec(), boot, sets=5, draws=50)
+    assert out["datasets"] == 5 and 0.0 <= out["rate"] <= 1.0
+
+
 def test_split_wald_reports_robust_p_values():
     out = inference.split_wald(data(seed=15, shift=0.3, shift_from="2020Q1"), Spec())
     assert set(out["p_robust"]) == {"HC1", "HC3", "HAC4"}

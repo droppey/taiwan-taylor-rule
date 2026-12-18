@@ -63,6 +63,7 @@ def test_every_variant_is_reported(fake):
     assert set(res["variants"]) == {"main", "core", "hamilton", "overnight", "fed_fx", "since_1998"}
     for name, v in res["variants"].items():
         assert set(v) == VARIANT_KEYS, name
+        assert all(c["se_hc1"] > 0 for c in v["coef"].values()), name
         assert v["verdict"] in ("deviation", "no deviation detected")
         assert len(v["path"]["quarter"]) == 35 and v["path"]["quarter"][0] == "2018Q1"
     assert set(res) == {"meta", "variants", "mde", "power", "split_2020", "without_2008q4", "inflation_pull",

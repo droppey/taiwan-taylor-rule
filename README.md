@@ -1,6 +1,6 @@
 # Taiwan's discount rate after 2018: a test against the 2002–2017 policy rule
 
-Has Taiwan's central bank (the Central Bank of the Republic of China (Taiwan), or CBC) set its discount rate since Yang Chin-long became governor in 2018 the way it did under his predecessor, Perng Fai-nan? This repository holds an eleven-page paper on that question, [paper/taylor-rule-taiwan.pdf](paper/taylor-rule-taiwan.pdf), and the code that goes from the raw downloads to the PDF in one command.
+Has Taiwan's central bank (the Central Bank of the Republic of China (Taiwan), or CBC) set its discount rate since Yang Chin-long became governor in 2018 the way it did under his predecessor, Perng Fai-nan? This repository holds a twelve-page paper on that question, [paper/taylor-rule-taiwan.pdf](paper/taylor-rule-taiwan.pdf), and the code that goes from the raw downloads to the PDF in one command.
 
 ## Result
 
